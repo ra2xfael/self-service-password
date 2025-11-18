@@ -165,23 +165,40 @@ if ( !$result ) {
 #==============================================================================
 # Change password
 #==============================================================================
-if ( !$result ) {
-    if ( isset($prehook) ) {
-        $command = hook_command($prehook, $login, $newpassword, $oldpassword, $prehook_password_encodebase64);
-        exec($command, $prehook_output, $prehook_return);
+
+if ($ucs_mode) {
+    try {
+        // Instantiate the UCS API client
+        $ucsClient = new \SSP\Integration\UCS\UCSApiClient($ucs_api_url, $ucs_api_user, $ucs_api_pass);
+
+        // Attempt password change
+        $success = $ucsClient->changePassword($login, $userdn, $newpassword);
+
+        $result = $success ? "passwordchanged" : "passworderror";
+
+    } catch (Exception $e) {
+        error_log("UCS API error: " . $e->getMessage() . "\n", 3, $reset_request_log);
+        $result = "passworderror";
     }
-    if ( ! isset($prehook_return) || $prehook_return === 0 || $ignore_prehook_error ) {
-        $result = change_password($ldapInstance, $userdn, $newpassword, $ad_mode, $ad_options, $samba_mode, $samba_options, $shadow_options, $hash, $hash_options, $who_change_password, $oldpassword, $ldap_use_exop_passwd, $ldap_use_ppolicy_control, false, "");
-        if ( $result === "passwordchanged" && isset($posthook) ) {
-            $command = hook_command($posthook, $login, $newpassword, $oldpassword, $posthook_password_encodebase64);
-            exec($command, $posthook_output, $posthook_return);
-        }
-        if ( $result !== "passwordchanged" ) {
-            if ( $show_extended_error ) {
-                ldap_get_option($ldap, 0x0032, $extended_error_msg);
-            }
-        }
-    }
+} else {
+  if ( !$result ) {
+      if ( isset($prehook) ) {
+          $command = hook_command($prehook, $login, $newpassword, $oldpassword, $prehook_password_encodebase64);
+          exec($command, $prehook_output, $prehook_return);
+      }
+      if ( ! isset($prehook_return) || $prehook_return === 0 || $ignore_prehook_error ) {
+          $result = change_password($ldapInstance, $userdn, $newpassword, $ad_mode, $ad_options, $samba_mode, $samba_options, $shadow_options, $hash, $hash_options, $who_change_password, $oldpassword, $ldap_use_exop_passwd, $ldap_use_ppolicy_control, false, "");
+          if ( $result === "passwordchanged" && isset($posthook) ) {
+              $command = hook_command($posthook, $login, $newpassword, $oldpassword, $posthook_password_encodebase64);
+              exec($command, $posthook_output, $posthook_return);
+          }
+          if ( $result !== "passwordchanged" ) {
+              if ( $show_extended_error ) {
+                  ldap_get_option($ldap, 0x0032, $extended_error_msg);
+              }
+          }
+      }
+  }
 }
 
 #==============================================================================
